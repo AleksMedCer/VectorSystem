@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reportes totales — Vector System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="icon" type="image/png" href="../Image/VECTOR-SYSTEM.png">
+<link rel="stylesheet" href="../css/dashboard.css">
+<link rel="stylesheet" href="../css/site.theme.css">
+
+<!-- Chart.js, DataLabels & jsPDF -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+<style>
+  
+  main.dashboard-grid{max-width:1180px;margin:0 auto}
+  .panel-box,.table-box{padding:12px !important}
+  header .btn{padding:.4rem .6rem;border-radius:8px}
+
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .filters select,.filters button{padding:.45rem .6rem;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font:inherit}
+  .notice{display:none;border:1px solid;border-radius:8px;padding:.45rem .6rem;margin-left:6px}
+  .notice.ok{display:block;border-color:#a7f3d0;background:#ecfdf5;color:#065f46}
+  .notice.error{display:block;border-color:#fecaca;background:#fef2f2;color:#7f1d1d}
+
+  
+  #downloadNotice{display:none;border:1px solid #94a3b8;border-radius:8px;padding:.45rem .6rem;margin-left:6px;background:#fff;color:#111;font-weight:700}
+
+  .cards{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+  .kcard{
+    grid-column:span 3;background:#fff;border:1px solid #e5e7eb;border-radius:12px;
+    padding:16px;box-shadow:0 4px 12px rgba(0,0,0,.08);text-align:center
+  }
+  .kcard .muted{font-size:.85rem;color:#64748b;margin-bottom:8px;font-weight:500}
+  .knum{font-size:32px;font-weight:900;line-height:1;color:#0f172a;letter-spacing:-.5px}
+  .kcard.highlight{background:linear-gradient(135deg, #2575fc, #1e60c9);color:white}
+  .kcard.highlight .muted{color:rgba(255,255,255,.9)}
+  .kcard.highlight .knum{color:white}
+
+  .qbox{
+    background:#fff;border:1px solid #e5e7eb;border-radius:12px;
+    padding:20px;margin-top:16px;box-shadow:0 4px 12px rgba(0,0,0,.08)
+  }
+  .qheader{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .qtitle{flex:1;min-width:300px}
+  .qtitle strong{font-size:1.1rem;color:#0f172a;line-height:1.4;display:block;margin-bottom:6px}
+  .qmeta{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;color:#64748b}
+  .qmeta-item{display:flex;align-items:center;gap:4px}
+  .qmeta-badge{
+    background:#f1f5f9;padding:4px 8px;border-radius:6px;
+    font-size:.8rem;font-weight:600;color:#475569
+  }
+  .qresponse-count{
+    background:#dcfce7;color:#166534;padding:4px 8px;border-radius:6px;
+    font-size:.8rem;font-weight:700
+  }
+  .qaverage{
+    background:#dbeafe;color:#1e40af;padding:4px 8px;border-radius:6px;
+    font-size:.8rem;font-weight:700
+  }
+
+  .chart-container{position:relative;height:200px;margin:16px 0}
+  .legend-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .legend-item{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;background:#fafafa;border:1px solid #f1f5f9}
+  .legend-swatch{width:16px;height:16px;border-radius:4px;flex:0 0 16px}
+  .legend-label{flex:1;color:#0f172a;font-weight:700}
+  .legend-meta{min-width:110px;text-align:right;color:#475569;font-weight:700}
+  .no-data{
+    text-align:center;padding:40px 20px;color:#94a3b8;
+    background:#f8fafc;border-radius:8px;border:2px dashed #e2e8f0
+  }
+  .no-data-icon{font-size:2rem;margin-bottom:8px}
+
+  .btn{background:#2575fc;color:#fff;border:none;border-radius:8px;padding:.45rem .6rem;font-weight:700;cursor:pointer;transition:all 0.2s}
+  .btn:hover{background:#1e60c9;transform:translateY(-1px)}
+  .btn.secondary{background:#e5e7eb;color:#0f172a}
+  .btn.danger{background:#ef4444}
+  .flex{display:flex;gap:6px;flex-wrap:wrap}
+
+  
+  #btnRefrescar, #btnCSV, #btnPDF, #btnCSVAll, #btnPDFAll{
+    background:#fff !important;color:#111 !important;border:1px solid #94a3b8 !important
+  }
+  #btnRefrescar:hover, #btnCSV:hover, #btnPDF:hover, #btnCSVAll:hover, #btnPDFAll:hover{
+    background:#f1f5f9 !important
+  }
+
+  
+  #selEncuesta{
+    min-width:300px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;
+    padding:.45rem .6rem;font:inherit
+  }
+
+  /* Responsive */
+  @media (max-width:1100px){ .kcard{grid-column:span 6} }
+  @media (max-width:800px){ .kcard{grid-column:span 12} }
+  @media (max-width:560px){ 
+    .kcard{grid-column:1/-1}
+    .filters{flex-direction:column;align-items:stretch}
+    #selEncuesta{min-width:auto}
+    .qheader{flex-direction:column}
+    .qtitle{min-width:auto}
+  }
+</style>
+</head>
+<body>
+<header class="site-header-bar">
+  <div class="container">
+    <div class="header-left">
+      <div class="logo-wrap">
+        <img src="../Image/VECTOR-SYSTEM.png" alt="Vector System" class="header-logo"/>
+      </div>
+      <div class="role-badge" id="roleBadge" aria-hidden="true"></div>
+    </div>
+
+    
+
+    <div class="header-actions">
+      <div class="who-wrap" aria-hidden="true">
+        <div class="who-name" id="who"></div>
+        <div class="who-profile" id="whoProfile"></div>
+      </div>
+      <a id="btnVolver" class="btn ghost" href="javascript:void(0)">Volver</a>
+      <button id="logout" class="btn" aria-label="Cerrar sesión">Cerrar sesión</button>
+    </div>
+  </div>
+</header>
+
+<main class="dashboard-grid">
+
+  <section class="panel-box col-12" style="margin-bottom:10px">
+    <div class="filters">
+      <label for="selEncuesta"><strong>Seleccionar encuesta:</strong></label>
+      <select id="selEncuesta"></select>
+
+      <button class="btn" id="btnRefrescar">Actualizar</button>
+      <div class="flex">
+        <button class="btn" id="btnCSV" title="Exportar CSV">CSV</button>
+        <button class="btn" id="btnPDF" title="Exportar PDF">PDF</button>
+
+        <!-- Sólo admin: exportar TODAS -->
+        <button class="btn" id="btnCSVAll" title="CSV de todas las encuestas" style="display:none">CSV (todas)</button>
+        <button class="btn" id="btnPDFAll" title="PDF de todas las encuestas" style="display:none">PDF (todas)</button>
+      </div>
+      <div id="msg" class="notice" style="display:none"></div>
+      <div id="downloadNotice" style="display:none">Descarga en proceso…</div>
+    </div>
+
+    <!-- tarjetas resumen mejoradas -->
+    <div class="cards" id="cards">
+      <div class="kcard"><div class="muted">Total de encuestas</div><div class="knum" id="k_encuestas">0</div></div>
+      <div class="kcard highlight"><div class="muted">Respuestas totales</div><div class="knum" id="k_respuestas">0</div></div>
+      <div class="kcard"><div class="muted">Preguntas en encuesta</div><div class="knum" id="k_preguntas">0</div></div>
+      <div class="kcard"><div class="muted">Promedio global</div><div class="knum" id="k_promedio">—</div></div>
+    </div>
+  </section>
+
+  <!-- contenedor de gráficas -->
+  <section class="panel-box col-12" id="charts" style="padding-top:8px">
+    <!-- se llena dinámicamente -->
+  </section>
+
+</main>
+
+<!-- modular scripts -->
+<script>
+  // preserve small globals used by modules
+  const BASE_REL = '../php/api'; // relativo a /html/
+  let who = null; // will be set after partials are loaded
+  const msg = document.getElementById('msg');
+  const selEncuesta = document.getElementById('selEncuesta');
+  const chartsWrap = document.getElementById('charts');
+
+  let ES_ADMIN = false;
+  let DATA = null;   // cache último fetch (encuestas + preguntas de la selección actual)
+  let CHARTS = [];   // instancias Chart.js
+</script>
+<script src="js/reportes.utils.js"></script>
+<script src="js/reportes.render.js"></script>
+<script src="js/reportes.export.js"></script>
+
+<script>
+// Inicialización local (sin parciales)
+document.addEventListener('DOMContentLoaded', ()=>{
+  // now header exists — bind logout and page buttons
+  who = document.getElementById('who');
+  window.BASE_REL = BASE_REL;
+  window.chartsWrap = chartsWrap;
+  window.msg = msg;
+  window.selEncuesta = selEncuesta;
+  window.who = who;
+  window.ES_ADMIN = false;
+  window.DATA = null;
+  window.CHARTS = [];
+
+  const logoutBtn = document.getElementById('logout');
+  if (logoutBtn){
+    logoutBtn.addEventListener('click', e=>{ e.preventDefault(); (async ()=>{ try{await fetch('../php/api/auth/logout.php',{method:'POST',credentials:'include'}) }catch(e){} try{await fetch('../logout.php',{method:'POST',credentials:'include'}) }catch(e){} location.href='../index.html'; })(); });
+  }
+
+  document.getElementById('btnRefrescar').onclick = window.ReportesRender.cargar;
+  document.getElementById('btnCSV').onclick = window.ReportesExport.exportCSV;
+  document.getElementById('btnPDF').onclick = window.ReportesExport.exportPDF;
+  document.getElementById('btnCSVAll').onclick = window.ReportesExport.exportCSVAll;
+  document.getElementById('btnPDFAll').onclick = window.ReportesExport.exportPDFAll;
+
+  (async ()=>{
+      // Primero: obtener información del usuario (whoami) para ajustar botones y "volver"
+      try{
+        const rWho = await fetch(`${BASE_REL}/auth/whoami.php`, { credentials: 'include' });
+        if (!rWho.ok) throw new Error('401');
+        const whoData = await rWho.json();
+        if (who) who.textContent = `${whoData.usuario.nombre} (@${whoData.usuario.usuario})`;
+        const roles = (whoData.usuario?.roles || []).map(x=>String(x).toLowerCase());
+        window.ES_ADMIN = roles.includes('admin') || roles.includes('administrador');
+        const roleLabel = window.ES_ADMIN ? 'Administrador' : (roles.includes('gerente') ? 'Gerente' : 'Usuario');
+        const whoProfile = document.getElementById('whoProfile'); if (whoProfile) whoProfile.textContent = roleLabel; // rol debajo del nombre
+        const roleBadge = document.getElementById('roleBadge'); if (roleBadge) roleBadge.textContent = roleLabel; // badge a la izquierda
+        const back = document.getElementById('btnVolver');
+        if (back) back.href = window.ES_ADMIN ? 'dashboard_admin.html' : 'dashboard_gerente.html';
+        if (window.ES_ADMIN){
+          const csvAll = document.getElementById('btnCSVAll'); if(csvAll) csvAll.style.display = 'inline-block';
+          const pdfAll = document.getElementById('btnPDFAll'); if(pdfAll) pdfAll.style.display = 'inline-block';
+        }
+      }catch(e){
+        // si falla la validación de sesión, redirigir al login
+        try{ location.href = '../index.html'; }catch(_){ }
+        return; // stop further execution
+      }
+
+    // Luego: cargar datos y renderizar la página
+    try{
+      const r = await fetch(`${BASE_REL}/reportes/totales.php`,{credentials:'include'});
+      const d = await r.json();
+      if(r.ok && d.ok){
+        window.ReportesRender.fillSelect(d.encuestas, d.seleccionado || d.encuestas?.[0]?.id || null);
+        await window.ReportesRender.cargar();
+      }else{
+      window.ReportesUtils.showMsg(d.error||'No se pudo cargar', false);
+    }
+  }catch(e){ window.ReportesUtils.showMsg('No se pudo cargar', false); }
+})();
+  });
+</script>
+</body>
+</html>

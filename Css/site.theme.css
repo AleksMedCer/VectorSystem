@@ -1,0 +1,118 @@
+/* Site theme for Vector System — lightweight, complements existing dashboard.css */
+:root{
+  --brand:#2575fc;
+  --brand-700:#1e60c9;
+  --muted:#64748b;
+  --bg:#f8fafc;
+  --card:#ffffff;
+  --accent:#10b981;
+  --danger:#ef4444;
+  --radius:12px;
+  --shadow:0 6px 18px rgba(2,6,23,0.08);
+  --max-width:1180px;
+  --text:#0f172a;
+}
+body{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; color:var(--text); min-height:100vh; position:relative;
+  /* Use a neutral gradient background; the full-size image is rendered in a performant pseudo-element so it can animate */
+  background: linear-gradient(180deg,#0b1220 0%, #0f172a 100%);
+  overflow-x:hidden;
+}
+
+/* Full-page background image layer (animated, subtle zoom) */
+body::before{
+  content: "";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background-image: url('../Image/Vector System1.png');
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: cover;
+  opacity: 0.22; /* slightly more visible per request */
+  transform: scale(1);
+  will-change: transform, opacity;
+  filter: saturate(1) contrast(1) blur(0.0px);
+  transition: opacity 400ms ease;
+  animation: bg-slow-zoom 28s ease-in-out infinite alternate;
+}
+
+@keyframes bg-slow-zoom{
+  0% { transform: scale(1); }
+  100% { transform: scale(1.035); }
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce){
+  body::before{ animation: none; transition: none; }
+}
+
+/* ensure main content sits above watermark */
+header, footer, .main-page, .container, main, .dashboard-grid { position:relative; z-index:1 }
+
+/* Header styling: blue background, white text, larger logo on left */
+header.site-header-bar{background:#ffffff;color:var(--brand);padding:6px 0;border-bottom:1px solid #e6eef3}
+header.site-header-bar .container{display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:100%;width:100%;margin:0;padding-left:100px;padding-right:100px}
+header.site-header-bar .brand{color:#fff;font-weight:800}
+/* Keep a large logo but constrain header visual height via a wrapper */
+header.site-header-bar .header-logo{height:120px;width:auto;display:block;transform:translateY(-6px)}
+header.site-header-bar .header-left .logo-wrap{height:68px;display:flex;align-items:center;overflow:visible}
+header.site-header-bar .role-badge{font-size:1.15rem;font-weight:800;color:var(--brand);opacity:1;margin-top:0;letter-spacing:.1px}
+header.site-header-bar .header-left{order:1;flex:0 0 auto;display:flex;align-items:center;gap:16px}
+/* Ocultar breadcrumb/centro en todas las páginas */
+header.site-header-bar .header-center{display:none !important}
+header.site-header-bar .breadcrumb{color:var(--brand);font-weight:800;font-size:1.1rem;line-height:1.0}
+header.site-header-bar .breadcrumb .crumb-page{opacity:0.95}
+header.site-header-bar .header-actions{order:3;display:flex;align-items:center;gap:20px;flex:0 0 auto}
+header.site-header-bar .who-wrap{display:flex;flex-direction:column;align-items:flex-end;color:var(--brand);margin-right:16px;min-width:220px}
+header.site-header-bar .who-wrap .who-name{font-weight:800;font-size:1.15rem;line-height:1.05}
+header.site-header-bar .who-wrap .who-profile{font-size:1rem;line-height:1.0;opacity:.95}
+/* ensure breadcrumb center has spacing and the separators are spaced */
+header.site-header-bar .breadcrumb{display:inline-flex;align-items:center;gap:10px}
+header.site-header-bar .breadcrumb .crumb-sep{opacity:0.85;margin:0 10px}
+/* hide separator or page crumb if empty to avoid showing '›' alone */
+header.site-header-bar .breadcrumb .crumb-page:empty{display:none}
+header.site-header-bar .breadcrumb .crumb-main:empty + .crumb-sep{display:none}
+header.site-header-bar .btn{background:transparent;border:1px solid rgba(37,117,252,0.35);color:var(--brand);font-size:1.0rem;padding:.35rem .6rem}
+header.site-header-bar .btn.ghost{background:transparent;color:var(--brand);border:1px solid rgba(37,117,252,0.35)}
+header.site-header-bar .btn:hover{background:rgba(37,117,252,0.08)}
+.container{max-width:var(--max-width);margin:0 auto;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:800;color:var(--brand);letter-spacing:-0.5px}
+.header-actions{display:flex;gap:8px;align-items:center}
+.header-user{font-weight:700;color:var(--muted);margin-right:8px}
+.btn{border-radius:10px;padding:.5rem .7rem;border:none;cursor:pointer;transition:transform .18s cubic-bezier(.2,.9,.2,1), box-shadow .18s cubic-bezier(.2,.9,.2,1), background-color .12s ease}
+.btn:focus{outline:3px solid rgba(37,117,252,0.18);outline-offset:3px}
+.btn:hover{transform:translateY(-3px) scale(1.01);box-shadow:0 12px 30px rgba(2,6,23,0.12)}
+.btn.primary{background:var(--brand);color:#fff;box-shadow:0 8px 20px rgba(37,117,252,0.14)}
+.btn.secondary{background:#fff;color:var(--text);border:1px solid #e6eefc}
+.btn.ghost{background:transparent;border:1px solid #e6eefc;color:var(--text)}
+.btn.red{background:var(--danger);color:#fff}
+.btn.sm{padding:.28rem .5rem;border-radius:8px;font-size:.92rem}
+
+/* form controls */
+.inp, input[type="text"], input[type="number"], input[type="password"], select, textarea{padding:.6rem .8rem;border:1px solid #e6eef3;border-radius:10px;background:#fff;font:inherit;color:var(--text);transition:box-shadow .12s ease,border-color .12s ease}
+.inp:focus, input:focus, select:focus, textarea:focus{border-color:var(--brand);box-shadow:0 6px 18px rgba(37,117,252,0.08);outline:none}
+
+/* panel/card utilities */
+.panel-box, .table-box, .chart-box, .kpi-box{background:rgba(255,255,255,0.94);border-radius:var(--radius);padding:14px;margin-bottom:14px;box-shadow:var(--shadow);backdrop-filter: blur(6px);transition:transform .18s ease, box-shadow .18s ease}
+.panel-box:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(2,6,23,0.12)}
+.panel-box h3, .table-box h3, .chart-box h3, .kpi-box h3{margin:0 0 8px 0}
+
+.kcard{transition:transform .18s ease, box-shadow .18s ease}
+.kcard:hover{transform:translateY(-6px);box-shadow:0 10px 30px rgba(2,6,23,0.12)}
+
+.chart-container{border-radius:8px;overflow:hidden}
+.legend-list .legend-item{border-radius:8px}
+/* Responsive tweaks */
+@media (max-width:900px){ 
+  header.site-header-bar .container{padding-left:16px;padding-right:16px}
+  header.site-header-bar .header-left .logo-wrap{height:56px}
+}
+@media (max-width:800px){ .container{padding:10px} .brand{font-size:14px} body::before{background-size:70vw;opacity:0.04} .main-page{padding:8px} }
+
+/* Print rules: hide interactive UI and watermark */
+@media print{ .filters, .header-actions, .btn{display:none} body::before{display:none} }
+
+/* small helpers */
+.muted{color:var(--muted)}
+.text-right{text-align:right}

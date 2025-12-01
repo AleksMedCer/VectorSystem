@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Administrar encuestas — Vector System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../Image/VECTOR-SYSTEM.png">
+<link rel="stylesheet" href="../css/dashboard.css">
+<link rel="stylesheet" href="../Css/site.theme.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  /* ===== Tabla compacta y estable ===== */
+  #tblEncuestas { table-layout: fixed; width: 100%; }
+  #tblEncuestas thead th, #tblEncuestas tbody td {
+    padding: 8px 10px;
+    vertical-align: middle;
+    overflow: hidden;           /* evita saltos horizontales */
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Reparto de anchos: 100% total */
+  /* 1=Titulo, 2=Inicio, 3=Fin, 4=Enlace, 5=Acciones */
+  #tblEncuestas th:nth-child(1), #tblEncuestas td:nth-child(1) { width: 40%; }
+  #tblEncuestas th:nth-child(2), #tblEncuestas td:nth-child(2) { width: 10%; }
+  #tblEncuestas th:nth-child(3), #tblEncuestas td:nth-child(3) { width: 10%; }
+  #tblEncuestas th:nth-child(4), #tblEncuestas td:nth-child(4) { width: 20%; }
+  #tblEncuestas th:nth-child(5), #tblEncuestas td:nth-child(5) { width: 20%; }
+
+  /* Acerca la columna de Acciones a la izquierda */
+  #tblEncuestas thead th:nth-child(5),
+  #tblEncuestas tbody td:nth-child(5){
+    padding-left: 6px;          /* antes heredaba 10px */
+  }
+
+  /* La fila puede crecer si hay wrap */
+  .table tr { height: auto; }
+
+  /* Enlace público: no mostrar URL larga */
+  .link-wrap { display:flex; gap:6px; align-items:center; justify-content:flex-start; }
+  .link-url { display:none; }
+
+  /* Botones compactos */
+  .btn.sm { padding: .30rem .50rem; border-radius: 10px; }
+  .table .btn { white-space: nowrap; }
+
+  /* ===== Acciones: que no se corte NUNCA ===== */
+  /* Quitamos overflow y nowrap solo en acciones para permitir varias líneas */
+  #tblEncuestas th:nth-child(5), #tblEncuestas td:nth-child(5){
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
+  .actions-cell{
+    display: inline-flex;
+    gap: 4px;                   /* más pegaditos entre sí */
+    flex-wrap: wrap;            /* baja a segunda línea si no cabe */
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .panel-box h3 { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+
+<main class="dashboard-grid">
+  <section class="panel-box col-12">
+    <h3>Listado de encuestas</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">
+      <button class="btn" onclick="ir('crear_encuesta.html')">Crear encuesta</button>
+      <button class="btn" onclick="ir('asignar_plantillas.html')">Asignar plantillas</button>
+    </div>
+
+    <table id="tblEncuestas" class="table">
+      <thead>
+        <tr>
+          <th>Título</th>
+          <th>Inicio</th>
+          <th>Fin</th>
+          <th>Enlace público</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div id="msg" class="notice" style="display:none;margin-top:10px"></div>
+  </section>
+ </main>
+
+<script src="js/includePartials.js"></script>
+
+<script>
+const BASE  = '/VectorSystem';
+const LOGIN = `${BASE}/index.html`;
+
+/* Descubrimos automáticamente si el API está en PHP/Api o php/api */
+let API_ROOT = null;
+let isAdmin = false;
+let isGerente = false;
+
+function ir(p){ location.href = `${BASE}/html/${p}`; }
+
+function showMsg(text, ok=true){
+  const el = document.getElementById('msg');
+  el.className = 'notice ' + (ok ? 'ok' : 'error');
+  el.textContent = text;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>{ el.style.display='none'; }, 2500);
+}
+
+async function doLogout(){
+  if (!API_ROOT) API_ROOT = `${BASE}/PHP/Api`; // fallback
+  try{ await fetch(`${API_ROOT}/Auth/logout.php`, {method:'POST', credentials:'include'});}catch(_){}
+  try{ await fetch(`${BASE}/logout.php`, {method:'POST', credentials:'include'});}catch(_){}
+  location.href = LOGIN;
+}
+
+/* 1) Resolver ruta del API */
+async function resolveApiRoot(){
+  const candidates = [`${BASE}/PHP/Api`, `${BASE}/php/api`];
+  for (const root of candidates) {
+    try {
+      const r = await fetch(`${root}/status.php`, {credentials:'include'});
+      if (r.ok) {
+        const d = await r.json().catch(()=>null);
+        if (d && d.ok) { API_ROOT = root; return; }
+      }
+    } catch(_) {}
+  }
+  API_ROOT = `${BASE}/PHP/Api`;
+}
+
+/* 2) whoami + rol y ruta “Volver” */
+async function whoami(){
+  const r = await fetch(`${API_ROOT}/Auth/whoami.php`, {credentials:'include'});
+  if (!r.ok) throw new Error('whoami:'+r.status);
+  const d = await r.json();
+  const u = d.usuario || {};
+  const rolesRaw = Array.isArray(u.roles) ? u.roles : [];
+  const roles = rolesRaw.map(x => {
+    const s = String(x).toLowerCase().trim();
+    return (s === 'administrador') ? 'admin' : s;
+    });
+  isAdmin   = roles.includes('admin');
+  isGerente = roles.includes('gerente');
+  if (!isAdmin && !isGerente) throw new Error('forbidden');
+
+  document.getElementById('who').textContent = `${u.nombre||''} (@${u.usuario||''})`;
+  document.getElementById('btnVolver').href = isAdmin ? 'dashboard_admin.html' : 'dashboard_gerente.html';
+}
+
+/* 3) Cargar encuestas (todas si admin; propias si gerente) */
+async function cargarEncuestas(){
+  const tb = document.querySelector('#tblEncuestas tbody');
+  tb.innerHTML = `<tr><td colspan="5">Cargando…</td></tr>`;
+
+  const END_LISTAR = isAdmin
+    ? `${API_ROOT}/Encuestas/listar_todas.php`
+    : `${API_ROOT}/Encuestas/listar_propias.php`;
+
+  try {
+    const r = await fetch(END_LISTAR, {credentials:'include'});
+    if (!r.ok) {
+      showMsg(`No se pudo cargar (${r.status})`, false);
+      tb.innerHTML = `<tr><td colspan="5">No hay encuestas</td></tr>`;
+      return;
+    }
+
+    let datos = await r.json().catch(()=>[]);
+    if (!Array.isArray(datos)) datos = [];
+
+    tb.innerHTML = datos.map(e=>{
+      const inicio = e.inicia_en ?? e.fecha_inicio ?? '—';
+      const fin    = e.termina_en ?? e.fecha_fin ?? '—';
+      const token  = e.token_publico || '';
+      const url    = token ? `${location.origin}${BASE}/public/encuesta.php?t=${encodeURIComponent(token)}` : '';
+
+      const celdaEnlace = token
+        ? `
+          <div class="link-wrap">
+            <a href="${url}" target="_blank" rel="noopener" class="btn sm" title="Abrir encuesta">Abrir</a>
+            <button class="btn sm" onclick="copiar('${url}')" title="${url}">Copiar</button>
+            <span class="link-url" aria-hidden="true">${url}</span>
+          </div>`
+        : `
+          <div class="link-wrap">
+            <button class="btn sm" onclick="publicarEncuesta(${e.id})">Publicar</button>
+            <span style="font-size:.85rem;color:#6b7280">Aún sin publicar</span>
+          </div>`;
+
+      return `
+        <tr>
+          <td>${e.titulo || ''}</td>
+          <td>${inicio}</td>
+          <td>${fin}</td>
+          <td>${celdaEnlace}</td>
+          <td class="actions-cell">
+            <button class="btn sm red" onclick="eliminarEncuesta(${e.id})">Eliminar</button>
+          </td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="5">No hay encuestas</td></tr>`;
+
+  } catch (_err) {
+    showMsg('Error de conexión con el servidor', false);
+    tb.innerHTML = `<tr><td colspan="5">No hay encuestas</td></tr>`;
+  }
+}
+
+/* 4) Publicar / Eliminar */
+async function publicarEncuesta(id){
+  try{
+    const r = await fetch(`${API_ROOT}/Encuestas/publicar.php`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+      body: JSON.stringify({ id_encuesta:id })
+    });
+    const d = await r.json().catch(()=>({}));
+    if (r.ok && d.ok) { showMsg('Encuesta publicada', true); cargarEncuestas(); }
+    else { showMsg(d.error || 'No se pudo publicar', false); }
+  }catch(_){ showMsg('Error de conexión', false); }
+}
+async function eliminarEncuesta(id){
+  if (!confirm('¿Eliminar la encuesta seleccionada?')) return;
+  try{
+    const r = await fetch(`${API_ROOT}/Encuestas/eliminar.php`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+      body: JSON.stringify({ id_encuesta:id })
+    });
+    const d = await r.json().catch(()=>({}));
+    if (r.ok && d.ok) { showMsg('Encuesta eliminada', true); cargarEncuestas(); }
+    else { showMsg(d.error || 'No se pudo eliminar', false); }
+  }catch(_){ showMsg('Error de conexión', false); }
+}
+
+/* 5) Copiar enlace */
+async function copiar(texto){
+  try { await navigator.clipboard.writeText(texto); showMsg('Enlace copiado'); }
+  catch(_) { showMsg('No se pudo copiar el enlace', false); }
+}
+
+/* 6) Arranque */
+function startupAfterPartials(){
+  const btn = document.getElementById('logout');
+  if (btn) btn.addEventListener('click', e=>{ e.preventDefault(); doLogout(); });
+
+  (async ()=>{
+    await resolveApiRoot();
+    try { await whoami(); } catch(e){ location.href = LOGIN; return; }
+    await cargarEncuestas();
+    setInterval(cargarEncuestas, 15000);
+  })();
+}
+
+if (window.partialsLoaded) startupAfterPartials(); else document.addEventListener('partials:loaded', startupAfterPartials);
+</script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Gerente — Vector System</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="../Image/VECTOR-SYSTEM.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../Image/VECTOR-SYSTEM.png">
+<link rel="apple-touch-icon" href="../Image/VECTOR-SYSTEM.png">
+<meta name="theme-color" content="#2575fc">
+
+<link rel="stylesheet" href="../css/dashboard.css">
+<link rel="stylesheet" href="../Css/site.theme.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div id="site-header"></div>
+
+<main class="dashboard-grid">
+
+  <!-- Acciones rápidas -->
+  <section class="panel-box col-12">
+    <h3>Acciones rápidas</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn" onclick="ir('crear_encuesta.html')">Crear encuesta</button>
+      <button class="btn" onclick="ir('asignar_plantillas.html')">Asignar plantillas</button>
+      <button class="btn" onclick="ir('administrar_encuestas.html')">Administrar encuestas</button>
+      <button class="btn red" onclick="toggleEliminar()">Eliminar encuestas</button>
+      <button class="btn" onclick="ir('reportes_totales.html')">Ver reportes generales</button>
+      <button class="btn" onclick="document.getElementById('chart7').scrollIntoView({behavior:'smooth'})">Ver gráficas</button>
+    </div>
+
+    <!-- Panel eliminar por ID -->
+    <div id="panelEliminar" style="display:none;margin-top:12px">
+      <label style="color:#6b7280">ID de encuesta a eliminar</label>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:6px">
+        <input id="idEliminar" type="number" min="1" placeholder="Ej. 12" style="padding:.55rem .7rem;border:1px solid #e5e7eb;border-radius:10px;background:#fff;max-width:160px">
+        <button class="btn red" onclick="eliminarEncuesta()">Eliminar</button>
+      </div>
+      <small style="color:#6b7280">Esta acción es permanente.</small>
+    </div>
+  </section>
+
+  <!-- Vigentes (solo propias) -->
+  <section class="table-box col-6">
+    <h3>Encuestas vigentes</h3>
+    <table id="vigentes">
+      <thead><tr><th>Título</th><th>Inicio</th><th>Fin</th><th>Acciones</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- Resumen propio + gráfica -->
+  <section class="chart-box col-6">
+    <h3>Resumen</h3>
+    <ul id="totales" style="list-style:none;line-height:1.9;margin-top:6px;color:#334155"></ul>
+    <h3 style="margin-top:12px">Actividad (últimos 7 días)</h3>
+    <canvas id="chart7" height="120"></canvas>
+  </section>
+
+  <!-- Últimos respondientes (solo propios) -->
+  <section class="table-box col-12">
+    <h3>Últimos 10 respondientes</h3>
+    <table id="tbl">
+      <thead><tr><th>Fecha</th><th>Encuesta</th><th>Nombre</th><th>Celular</th><th>Correo</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+
+<script src="js/includePartials.js"></script>
+<script>
+/* ================== RUTAS (IMPORTANTE) ================== */
+const BASE  = '/VectorSystem';
+const API   = BASE + '/PHP/Api';   // respeta mayúsculas
+const LOGIN = `${BASE}/index.html`;
+
+// Navegación
+function ir(p){ location.href = `${BASE}/html/${p}`; }
+
+/* ================== LOGOUT ================== */
+async function doLogout(){
+  try { await fetch(`${API}/Auth/logout.php`, {method:'POST', credentials:'include'}); } catch(e){}
+  try { await fetch(`${BASE}/logout.php`, {method:'POST', credentials:'include'}); } catch(e){}
+  location.href = LOGIN;
+}
+
+/* ================== WHOAMI (rol gerente o admin) ================== */
+async function whoami() {
+  try {
+    const r = await fetch(`${API}/Auth/whoami.php`, { credentials:'include' });
+    const d = await r.json().catch(()=> ({}));
+    if (!r.ok || !d.ok) throw new Error('401');
+    const u = d.usuario || {};
+    const roles = (u.roles || []).map(x=>String(x).toLowerCase());
+    if (!roles.includes('gerente') && !roles.includes('admin')) throw new Error('forbidden');
+    document.getElementById('who').textContent = `${u.nombre} (@${u.usuario})`;
+  } catch {
+    location.href = LOGIN;
+  }
+}
+
+/* ================== Toggle eliminar ================== */
+function toggleEliminar(){
+  const p = document.getElementById('panelEliminar');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+
+/* ================== Eliminar (si es propia) ================== */
+async function eliminarEncuesta(){
+  const id = parseInt(document.getElementById('idEliminar').value||'0',10);
+  if (!id) return alert('Ingresa un ID válido');
+  if (!confirm('¿Eliminar la encuesta ' + id + '?')) return;
+  const r = await fetch(`${API}/Encuestas/eliminar.php`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+    body: JSON.stringify({id_encuesta:id})
+  });
+  const d = await r.json();
+  if (r.ok && d.ok) { alert('Encuesta eliminada'); vigentes(); }
+  else { alert('Error: '+(d.error||'desconocido')); }
+}
+
+/* ================== Cargas AJAX (propias del gerente) ================== */
+async function vigentes(){
+  try{
+    const r = await fetch(`${API}/Gerente/listar_vigentes_propias.php`,{credentials:'include'});
+    const arr = await r.json();
+    const tb = document.querySelector('#vigentes tbody');
+    tb.innerHTML = (arr||[]).map(x=>`
+      <tr>
+        <td>${x.titulo ?? ''}</td>
+        <td>${x.inicia_en ?? ''}</td>
+        <td>${x.termina_en ?? ''}</td>
+        <td><button class="btn red" onclick="eliminar(${x.id})">Eliminar</button></td>
+      </tr>
+    `).join('') || `<tr><td colspan="4">—</td></tr>`;
+  }catch(e){
+    document.querySelector('#vigentes tbody').innerHTML = `<tr><td colspan="4">No se pudo cargar encuestas vigentes</td></tr>`;
+  }
+}
+async function eliminar(id){
+  if(!confirm('¿Eliminar la encuesta '+id+'?'))return;
+  const r = await fetch(`${API}/Encuestas/eliminar.php`,{
+    method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+    body: JSON.stringify({id_encuesta:id})
+  });
+  const d = await r.json();
+  if(r.ok && d.ok){ alert('Eliminada'); vigentes(); } else { alert('Error: '+(d.error||'')); }
+}
+
+async function totales(){
+  try{
+    const r = await fetch(`${API}/Gerente/resumen_propios.php`,{credentials:'include'});
+    const d = await r.json();
+    document.getElementById('totales').innerHTML = `
+      <li>Mis encuestas: <strong>${d.encuestas ?? 0}</strong></li>
+      <li>Mis respuestas: <strong>${d.respuestas ?? 0}</strong></li>
+      <li>Encuestados únicos: <strong>${d.usuarios_finales ?? 0}</strong></li>
+    `;
+  }catch(e){
+    document.getElementById('totales').innerHTML = `<li>No se pudo cargar resumen</li>`;
+  }
+}
+
+let chart;
+async function grafica(){
+  try{
+    const r = await fetch(`${API}/Gerente/graficas_propias.php`,{credentials:'include'});
+    const d = await r.json();
+    const ctx = document.getElementById('chart7').getContext('2d');
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type:'bar',
+      data:{labels:d.labels||[],datasets:[{label:'Respuestas',data:d.values||[]}]},
+      options:{responsive:true,scales:{y:{beginAtZero:true}}}
+    });
+  }catch(e){
+    // sin cambios visuales
+  }
+}
+
+async function ultimos(){
+  try{
+    const r = await fetch(`${API}/Gerente/ultimos_10_propios.php`,{credentials:'include'});
+    const arr = await r.json();
+    const tb = document.querySelector('#tbl tbody');
+    tb.innerHTML = (arr||[]).map(x=>`
+      <tr>
+        <td>${x.enviada_en ?? ''}</td>
+        <td>${x.titulo ?? ''}</td>
+        <td>${(x.nombre||'') + ' ' + (x.apellido||'')}</td>
+        <td>${x.celular ?? ''}</td>
+        <td>${x.correo ?? ''}</td>
+      </tr>
+    `).join('');
+  }catch(e){
+    document.querySelector('#tbl tbody').innerHTML = `<tr><td colspan="5">No se pudo cargar</td></tr>`;
+  }
+}
+
+/* ================== Auto-refresh (sin recargar página) ================== */
+function auto(){
+  vigentes(); totales(); grafica(); ultimos();
+  setInterval(()=>{ vigentes(); totales(); grafica(); ultimos(); }, 15000);
+}
+
+// Defer header bindings and startup until partials are injected
+function startupAfterPartials(){
+  const btn = document.getElementById('logout');
+  if (btn) btn.addEventListener('click', (e)=>{ e.preventDefault(); doLogout(); });
+  whoami().then(auto);
+}
+
+if (window.partialsLoaded) startupAfterPartials(); else document.addEventListener('partials:loaded', startupAfterPartials);
+</script>
+</body>
+</html>

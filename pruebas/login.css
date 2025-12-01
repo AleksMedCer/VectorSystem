@@ -1,0 +1,141 @@
+/* ===== Reset ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Arial, "Helvetica Neue", sans-serif;
+  /* Fondo: imagen + velo para contraste (nota la ruta: ../Image/...) */
+  background:
+    linear-gradient(135deg, rgba(10,16,35,.70), rgba(16,24,62,.70)),
+    url('../Image/VECTOR-SYSTEM.png') center/cover fixed no-repeat;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+/* ===== Topbar (selector de perfil) ===== */
+.topbar{
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,255,255,.2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,.35);
+  padding: 8px 10px;
+  border-radius: 12px;
+  color: #fff;
+}
+.topbar label{ font-weight: 700; }
+.topbar select{
+  appearance: none;
+  background: rgba(255,255,255,.95);
+  color: #0f172a;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-weight: 600;
+}
+
+/* ===== Layout ===== */
+.login-container { width: 100%; max-width: 420px; padding: 20px; }
+.login-box {
+  background: rgba(255,255,255,.92);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-radius: 12px;
+  padding: 32px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.18);
+  text-align: center;
+  transform-origin: 60% 40%;
+}
+.login-box h2 { margin-bottom: 20px; color: #111827; letter-spacing: .2px; }
+
+/* ===== Inputs ===== */
+.input-group { margin-bottom: 14px; text-align: left; }
+.input-group label { display: block; margin-bottom: 6px; font-weight: 700; color: #1f2937; }
+.input-group input {
+  width: 100%;
+  padding: 12px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.input-group input:is(:focus, .is-focus) {
+  border-color: #6a11cb;
+  box-shadow: 0 0 0 4px rgba(106,17,203,.12);
+}
+
+/* ===== Botón ===== */
+button {
+  width: 100%;
+  padding: 12px 14px;
+  background: #2575fc;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform .04s ease, background .2s;
+}
+button:hover { background: #1e63d8; }
+button:active { transform: translateY(1px); }
+
+/* Loader dentro del botón */
+.btn-loader {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.6);
+  border-top-color: #fff;
+  animation: spin .8s linear infinite;
+  display: none;
+}
+.is-loading .btn-text { opacity: .8; }
+.is-loading .btn-loader { display: inline-block; }
+.is-loading { cursor: wait; pointer-events: none; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#error-message {
+  color: #ef4444;
+  margin-top: 12px;
+  font-size: 14px;
+  min-height: 18px;
+}
+
+/* ===== Animaciones ===== */
+.animate-in { animation: bounce-in-right .7s cubic-bezier(.2,.75,.2,1.05) both; }
+@keyframes bounce-in-right {
+  0%   { transform: translateX(60px) scale(.98); opacity: 0; }
+  60%  { transform: translateX(-8px) scale(1.01); opacity: 1; }
+  80%  { transform: translateX(4px) scale(.999); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+.bounce-right-out { animation: bounce-right-out .45s ease both; }
+@keyframes bounce-right-out {
+  0%   { transform: translateX(0) scale(1); opacity: 1; }
+  40%  { transform: translateX(6px) scale(1.01); }
+  100% { transform: translateX(80px) scale(.98); opacity: 0; }
+}
+
+.error-shake { animation: shake-x .6s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes shake-x {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+/* Responsivo */
+@media (max-width: 480px) {
+  .login-box { padding: 24px; border-radius: 10px; }
+  .topbar{ left: 16px; right: 16px; justify-content: flex-end; }
+}

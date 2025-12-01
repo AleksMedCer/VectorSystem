@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Gestión de usuarios — Vector System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../Image/VECTOR-SYSTEM.png">
+<link rel="stylesheet" href="../css/dashboard.css">
+<link rel="stylesheet" href="../Css/site.theme.css">
+<style>
+  /* --- Modal cambiar contraseña (estilos mínimos, armonizados con dashboard.css) --- */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display:none; align-items:center; justify-content:center; z-index: 1000;
+  }
+  .modal {
+    background: #fff; border-radius: 12px; width: min(520px, 92vw);
+    box-shadow: 0 10px 30px rgba(0,0,0,.2);
+  }
+  .modal header, .modal footer { padding: 14px 16px; }
+  .modal header { border-bottom: 1px solid #e5e7eb; font-weight: 700; }
+  .modal footer { border-top: 1px solid #e5e7eb; display:flex; gap:8px; justify-content:flex-end; }
+  .modal .body { padding: 16px; }
+  .modal .inp { width: 100%; }
+  .notice { margin-top: 10px; display:none; padding:10px; border-radius:8px; }
+  .notice.ok { background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+  .notice.error { background:#fef2f2; color:#991b1b; border:1px solid #fecaca; }
+</style>
+</head>
+<body>
+<header class="site-header-bar">
+  <div class="container">
+    <div class="header-left">
+      <div class="logo-wrap">
+        <img src="../Image/VECTOR-SYSTEM.png" alt="Vector System" class="header-logo"/>
+      </div>
+      <div class="role-badge" id="roleBadge" aria-hidden="true"></div>
+    </div>
+
+    
+
+    <div class="header-actions">
+      <div class="who-wrap" aria-hidden="true">
+        <div class="who-name" id="who"></div>
+        <div class="who-profile" id="whoProfile"></div>
+      </div>
+      <a id="btnVolver" class="btn ghost" href="javascript:void(0)">Volver</a>
+      <button id="logout" class="btn" aria-label="Cerrar sesión">Cerrar sesión</button>
+    </div>
+  </div>
+  </header>
+
+<main class="dashboard-grid">
+  <!-- Alta rápida de usuario -->
+  <section class="panel-box col-12">
+    <h3>Crear usuario</h3>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:10px">
+      <input id="u_nombre" class="inp" placeholder="Nombre completo">
+      <input id="u_usuario" class="inp" placeholder="Usuario (sin espacios)">
+      <input id="u_correo"  class="inp" placeholder="Correo (opcional)">
+      <input id="u_pass"    class="inp" placeholder="Contraseña (mín. 6)" type="password">
+      <select id="u_rol" class="inp">
+        <option value="gerente">Gerente</option>
+        <option value="admin">Administrador</option>
+      </select>
+      <button class="btn" id="btnCrear">Crear</button>
+    </div>
+    <div id="msgCrear" class="notice" style="margin-top:10px;display:none"></div>
+  </section>
+
+  <!-- Listado -->
+  <section class="table-box col-12">
+    <h3>Usuarios del sistema</h3>
+    <table id="tblUsuarios">
+      <thead>
+        <tr>
+          <th>ID</th><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Rol</th><th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+
+<!-- Modal Cambiar contraseña -->
+<div id="modalPass" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ttlModalPass">
+  <div class="modal">
+    <header id="ttlModalPass">Cambiar contraseña</header>
+    <div class="body">
+      <div style="display:grid; gap:10px">
+        <input id="pass_user_label" class="inp" disabled value="@usuario" />
+        <input id="pass_nueva" class="inp" type="password" placeholder="Nueva contraseña (mín. 6)" />
+        <input id="pass_confirma" class="inp" type="password" placeholder="Confirmar nueva contraseña" />
+      </div>
+      <div id="msgPass" class="notice" style="display:none"></div>
+    </div>
+    <footer>
+      <button class="btn secondary" onclick="cerrarModalPass()">Cancelar</button>
+      <button class="btn" onclick="guardarPass()">Guardar</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+
+(async function(){
+  const BASE = '/VectorSystem';
+  const whoEl = document.getElementById('who');
+  const whoProfile = document.getElementById('whoProfile');
+  const roleBadge = document.getElementById('roleBadge');
+  const btnVolver = document.getElementById('btnVolver');
+  const logout = document.getElementById('logout');
+
+  try{
+    const r = await fetch(`${BASE}/php/api/auth/whoami.php`, {credentials:'include'});
+    if (!r.ok) throw new Error('noauth');
+    const d = await r.json();
+    const u = d.usuario || {};
+    const roles = (u.roles || []).map(x=>String(x).toLowerCase());
+    const isAdmin = roles.includes('admin') || roles.includes('administrador');
+    const isGerente = roles.includes('gerente');
+    const roleLabel = isAdmin ? 'Administrador' : (isGerente ? 'Gerente' : 'Usuario');
+
+    if (whoEl) whoEl.textContent = `${u.nombre || ''} (@${u.usuario || ''})`;
+    if (whoProfile) whoProfile.textContent = roleLabel; // siempre rol debajo
+    if (roleBadge) roleBadge.textContent = roleLabel;   // badge del rol a la izquierda
+
+    if (btnVolver){
+      btnVolver.href = isAdmin ? `${BASE}/html/dashboard_admin.html` : `${BASE}/html/dashboard_gerente.html`;
+      btnVolver.addEventListener('click', function(e){ e.preventDefault(); location.href = btnVolver.href; });
+    }
+
+    if (logout){
+      logout.addEventListener('click', async function(e){
+        e.preventDefault();
+        try{ await fetch(`${BASE}/php/api/auth/logout.php`, {method:'POST', credentials:'include'}); }catch(_){ }
+        try{ await fetch(`${BASE}/logout.php`, {method:'POST', credentials:'include'}); }catch(_){ }
+        location.href = `${BASE}/index.html`;
+      });
+    }
+  }catch(err){
+    // Si no autenticado, enviar a login
+    location.href = `${BASE}/index.html`;
+  }
+})();
+</script>
+<script>
+const BASE = '/VectorSystem';
+const LOGIN = `${BASE}/index.html`;
+
+// ===== utilidades UI
+function showMsg(el, text, type='ok'){
+  el.className = 'notice ' + (type==='ok'?'ok':'error');
+  el.style.display = 'block';
+  el.textContent = text;
+}
+function hideMsg(el){ el.style.display = 'none'; el.textContent = ''; }
+
+// ===== sesión y acceso
+async function doLogout(){
+  try{await fetch(`${BASE}/php/api/auth/logout.php`,{method:'POST',credentials:'include'})}catch(e){}
+  try{await fetch(`${BASE}/logout.php`,{method:'POST',credentials:'include'})}catch(e){}
+  location.href=LOGIN;
+}
+
+// Validar sesión y rol admin al cargar, luego cargar listado
+document.addEventListener('DOMContentLoaded', async function(){
+  try{
+    const r = await fetch(`${BASE}/php/api/auth/whoami.php`,{credentials:'include'});
+    if(!r.ok){ location.href = LOGIN; return; }
+    const d = await r.json().catch(()=>({}));
+    const roles = (d.usuario?.roles || []).map(x=>String(x).toLowerCase());
+    const isAdmin = roles.includes('admin') || roles.includes('administrador');
+    if (!isAdmin) { location.href = `${BASE}/html/dashboard_gerente.html`; return; }
+    // cargar listado solo si whoami pasó y es admin
+    cargarUsuarios();
+  }catch(_){ location.href = LOGIN; }
+});
+
+// ===== cargar listado
+async function cargarUsuarios(){
+  try {
+    const r = await fetch(`${BASE}/php/api/admin/usuarios_listar.php`, {credentials:'include'});
+    if (!r.ok) {
+      console.error('Error cargando usuarios:', r.status);
+      return;
+    }
+    const arr = await r.json();
+    const tb = document.querySelector('#tblUsuarios tbody');
+    tb.innerHTML = (arr||[]).map(u=>{
+      const isRoot = (u.id === 1 || u.usuario === 'admin'); // proteger primer admin en acciones críticas
+      const rolTxt = u.rol || '(sin rol)';
+      const btnAdmin   = `<button class="btn sm" ${isRoot?'disabled':''} onclick="hacerRol(${u.id}, 'admin')">Hacer admin</button>`;
+      const btnGerente = `<button class="btn sm" ${isRoot?'disabled':''} onclick="hacerRol(${u.id}, 'gerente')">Hacer gerente</button>`;
+      const btnEliminar= `<button class="btn sm red" ${isRoot?'disabled':''} onclick="eliminarUsuario(${u.id})">Eliminar</button>`;
+      const btnPass    = `<button class="btn sm" onclick="abrirModalPass(${u.id}, '${(u.usuario||'').replace(/'/g,"\\'")}')">Cambiar contraseña</button>`;
+      return `
+        <tr>
+          <td>${u.id}</td>
+          <td>${u.nombre||''}</td>
+          <td>${u.usuario||''}</td>
+          <td>${u.correo||''}</td>
+          <td>${rolTxt}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap">
+            ${btnAdmin} ${btnGerente} ${btnPass} ${btnEliminar}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (error) {
+    console.error('Error cargando usuarios:', error);
+  }
+}
+cargarUsuarios();
+
+// ===== crear usuario (rol único)
+document.getElementById('btnCrear').addEventListener('click', async ()=>{
+  const nombre = document.getElementById('u_nombre').value.trim();
+  const usuario= document.getElementById('u_usuario').value.trim();
+  const correo = document.getElementById('u_correo').value.trim() || null;
+  const pass   = document.getElementById('u_pass').value;
+  const rol    = document.getElementById('u_rol').value;
+  const msg    = document.getElementById('msgCrear');
+
+  hideMsg(msg);
+  
+  // Validaciones
+  if (!nombre) {
+    showMsg(msg, 'El nombre es obligatorio', 'error');
+    return;
+  }
+  if (!usuario) {
+    showMsg(msg, 'El usuario es obligatorio', 'error');
+    return;
+  }
+  if (!pass || pass.length < 6) {
+    showMsg(msg, 'La contraseña debe tener al menos 6 caracteres', 'error');
+    return;
+  }
+
+  try {
+    const r = await fetch(`${BASE}/php/api/admin/usuarios_crear.php`, {
+      method:'POST', 
+      headers:{'Content-Type':'application/json'}, 
+      credentials:'include',
+      body: JSON.stringify({ 
+        nombre, 
+        usuario, 
+        correo, 
+        contrasena: pass, 
+        rol 
+      })
+    });
+    
+    const d = await r.json();
+
+    if (r.ok && d.ok){
+      showMsg(msg, 'Usuario creado correctamente', 'ok');
+      // Limpiar formulario
+      document.getElementById('u_nombre').value = '';
+      document.getElementById('u_usuario').value = '';
+      document.getElementById('u_correo').value = '';
+      document.getElementById('u_pass').value = '';
+      document.getElementById('u_rol').value = 'gerente';
+      
+      // Recargar listado
+      setTimeout(() => {
+        cargarUsuarios();
+      }, 500);
+    } else {
+      showMsg(msg, d.error || 'No se pudo crear el usuario', 'error');
+    }
+  } catch (error) {
+    showMsg(msg, 'Error de conexión: ' + error.message, 'error');
+  }
+});
+
+// ===== roles / eliminación
+async function hacerRol(id, rol){
+  if(!confirm(`¿Cambiar rol a ${rol}?`)) return;
+  
+  try {
+    const r = await fetch(`${BASE}/php/api/admin/usuarios_asignar_rol.php`, {
+      method:'POST', 
+      headers:{'Content-Type':'application/json'}, 
+      credentials:'include',
+      body: JSON.stringify({ id_usuario: id, rol })
+    });
+    
+    const d = await r.json();
+    
+    if (r.ok && d.ok) { 
+      cargarUsuarios(); 
+    } else {
+      alert(d.error || 'Error al asignar rol');
+    }
+  } catch (error) {
+    alert('Error de conexión: ' + error.message);
+  }
+}
+
+async function eliminarUsuario(id){
+  if(!confirm('¿Estás seguro de eliminar este usuario? Esta acción no se puede deshacer.')) return;
+  
+  try {
+    const r = await fetch(`${BASE}/php/api/admin/usuarios_eliminar.php`, {
+      method:'POST', 
+      headers:{'Content-Type':'application/json'}, 
+      credentials:'include',
+      body: JSON.stringify({ id_usuario: id })
+    });
+    
+    const d = await r.json();
+    
+    if (r.ok && d.ok) { 
+      cargarUsuarios(); 
+    } else {
+      alert(d.error || 'No se pudo eliminar el usuario');
+    }
+  } catch (error) {
+    alert('Error de conexión: ' + error.message);
+  }
+}
+
+// ===== cambiar contraseña
+let _pass_user_id = null;
+
+function abrirModalPass(id, usuario){
+  _pass_user_id = id;
+  document.getElementById('pass_user_label').value = '@' + usuario;
+  document.getElementById('pass_nueva').value = '';
+  document.getElementById('pass_confirma').value = '';
+  hideMsg(document.getElementById('msgPass'));
+  document.getElementById('modalPass').style.display = 'flex';
+}
+
+function cerrarModalPass(){
+  document.getElementById('modalPass').style.display = 'none';
+  _pass_user_id = null;
+}
+
+async function guardarPass(){
+  const msg = document.getElementById('msgPass');
+  hideMsg(msg);
+  const p1 = document.getElementById('pass_nueva').value;
+  const p2 = document.getElementById('pass_confirma').value;
+
+  if (!p1 || p1.length < 6) { 
+    showMsg(msg, 'La contraseña debe tener al menos 6 caracteres', 'error'); 
+    return; 
+  }
+  if (p1 !== p2) { 
+    showMsg(msg, 'Las contraseñas no coinciden', 'error'); 
+    return; 
+  }
+  if (!_pass_user_id) { 
+    showMsg(msg, 'Usuario no válido', 'error'); 
+    return; 
+  }
+
+  try {
+    const r = await fetch(`${BASE}/php/api/auth/cambiar_password.php`, {
+      method:'POST', 
+      headers:{'Content-Type':'application/json'}, 
+      credentials:'include',
+      body: JSON.stringify({ 
+        id_usuario: _pass_user_id, 
+        nueva_contrasena: p1 
+      })
+    });
+    
+    const text = await r.text();
+    let d;
+    try {
+      d = JSON.parse(text);
+    } catch (e) {
+      console.error('Error parsing JSON:', text);
+      throw new Error('Respuesta inválida del servidor');
+    }
+
+    if (r.ok && d.ok){
+      showMsg(msg, 'Contraseña actualizada correctamente', 'ok');
+      setTimeout(() => { 
+        cerrarModalPass(); 
+      }, 900);
+    } else {
+      showMsg(msg, d.error || 'No se pudo actualizar la contraseña', 'error');
+    }
+  } catch (error) {
+    console.error('Error completo:', error);
+    showMsg(msg, 'Error de conexión: ' + error.message, 'error');
+  }
+}
+
+// Permitir cerrar modal con ESC
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    cerrarModalPass();
+  }
+});
+
+// Cerrar modal al hacer clic fuera
+document.getElementById('modalPass').addEventListener('click', function(e) {
+  if (e.target === this) {
+    cerrarModalPass();
+  }
+});
+</script>
+</body>
+</html>

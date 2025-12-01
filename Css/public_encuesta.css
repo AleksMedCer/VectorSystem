@@ -1,0 +1,68 @@
+* { box-sizing: border-box; }
+:root {
+  --bg: #f4f6fb;
+  --text: #0f172a;
+  --muted: #6b7280;
+  --primary: #2575fc;
+  --border: #e5e7eb;
+  --border2: #cbd5e1;
+  --card-shadow: 0 10px 24px rgba(0,0,0,.06);
+}
+html, body { height: 100%; }
+body{
+  font-family: Arial, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", sans-serif;
+  background: var(--bg);
+  margin: 0;
+  color: var(--text);
+  line-height: 1.35;
+}
+.wrap{ max-width: 860px; margin: 30px auto; padding: 0 15px; }
+.card{
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+h1{ margin: .2rem 0 0; }
+h3{ margin: .2rem 0 .4rem; }
+.muted{ color: var(--muted); }
+.grid{ display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+.field{ display: flex; flex-direction: column; gap: 6px; }
+.full{ grid-column: 1 / -1; }
+.span6{ grid-column: span 6; }
+input, select, textarea{
+  padding: .6rem .7rem;
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  font: inherit;
+  background: #fff;
+}
+textarea { resize: vertical; }
+.btn{
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: .6rem .9rem; border: 0; border-radius: 10px;
+  background: var(--primary); color: #fff; font-weight: 700; cursor: pointer;
+}
+.btn.secondary{ background: #e5e7eb; color: var(--text); }
+.notice{
+  display: none;
+  border: 1px solid;
+  border-radius: 10px;
+  padding: .6rem .8rem;
+  margin-top: 10px;
+}
+.notice.ok{ display: block; border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+.notice.error{ display: block; border-color: #fecaca; background: #fef2f2; color: #7f1d1d; }
+.q{ margin: .8rem 0; }
+.stars input{ display: none; }
+.stars label{ font-size: 24px; cursor: pointer; color: #cbd5e1; }
+.stars input:checked ~ label,
+.stars label:hover,
+.stars label:hover ~ label{ color: #f59e0b; }
+.step{ display: none; }
+.step.active{ display: block; }
+@media (max-width: 640px){
+  .span6{ grid-column: 1 / -1; }
+}

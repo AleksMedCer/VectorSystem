@@ -1,0 +1,148 @@
+/* ===== Base ===== */
+*{box-sizing:border-box;margin:0;padding:0}
+body {
+    font-family: Arial, sans-serif;
+    /* Fondo: imagen + velo para contraste */
+    background:
+      linear-gradient(135deg, rgba(10,16,35,.70), rgba(16,24,62,.70)),
+      url('../Image/VECTOR-SYSTEM.png') center/cover fixed no-repeat;
+    min-height: 100vh;
+    color: #0f172a;
+}
+
+/* ===== Header (glass) ===== */
+header {
+    background: rgba(255,255,255,.18);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #fff;
+    padding: 15px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,.28);
+}
+header .brand { font-weight: 800; letter-spacing: .3px }
+header nav a {
+    color: #fff;
+    margin-left: 15px;
+    text-decoration: none;
+    font-weight: bold;
+}
+header nav a:hover { text-decoration: underline; }
+
+/* ===== Grid ===== */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 20px;
+    padding: 20px;
+}
+
+/* ===== Tarjetas (glass suave) ===== */
+.kpi-box, .chart-box, .table-box, .panel-box {
+    background: rgba(255,255,255,.88);
+    border: 1px solid rgba(255,255,255,.45);
+    border-radius: 12px;
+    box-shadow: 0 10px 24px rgba(0,0,0,.10);
+    padding: 16px;
+}
+.kpi-box h3, .chart-box h3, .table-box h3, .panel-box h3 { margin-bottom: 10px; color:#0b1220; }
+
+/* KPIs */
+.kpi-box p {
+    font-size: 24px;
+    font-weight: bold;
+    color: #2575fc;
+}
+
+/* Tablas */
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 14px; }
+th { color: #6b7280; font-weight: 700; }
+
+/* Botones */
+.btn {
+    padding: .55rem .85rem;
+    border-radius: 10px;
+    border: 0;
+    background: #2575fc;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .04s ease, background .2s ease;
+}
+.btn:hover { background:#1e63d8; }
+.btn:active { transform: translateY(1px); }
+.btn.secondary { background: #e5e7eb; color:#0f172a; }
+.btn.secondary:hover { background:#d9dce1; }
+.btn.red { background:#dc2626; }
+.btn.red:hover { background:#b91c1c; }
+
+/* Utilidades de columnas */
+.col-12{grid-column: span 12;}
+.col-8{grid-column: span 8;}
+.col-6{grid-column: span 6;}
+.col-4{grid-column: span 4;}
+
+@media (max-width: 1024px){
+  .col-8,.col-6,.col-4{grid-column: span 12;}
+}
+
+/* Utilidades para ocultar IDs de la UI */
+.sr-only {
+  position:absolute !important;
+  width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+.hide-id, .col-id { display: none !important; }
+
+/* Tablas compactas coherentes entre módulos */
+.table-compact table { width:100%; border-collapse: collapse; }
+.table-compact th, .table-compact td {
+  padding: .5rem .6rem; border-bottom: 1px solid #e5e7eb; text-align: left;
+}
+.table-compact th { background:#f8fafc; font-weight:700; }
+
+/* KPIs más legibles */
+.kpi .value {
+  font-variation-settings: "wght" 800;
+  letter-spacing: -0.02em;
+}
+
+/* ==== Fix: botones de Acciones en tablas ==== */
+.table-box table { table-layout: auto; }           /* evita recortes por celdas fijas */
+.table-box table td { vertical-align: middle; }    /* centra verticalmente el contenido */
+
+/* Contenedor para los botones de acciones */
+.acciones{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;                /* si no caben, saltan de renglón sin cortarse */
+}
+
+/* Botones: alto/padding consistente y sin recortes */
+.acciones .btn{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .42rem .7rem;          /* un pelín más de padding */
+  line-height: 1;                 /* evita que se “corten” por altura de línea */
+  height: auto;                   /* no fuerces altura fija */
+  white-space: nowrap;            /* evita que el texto del botón se parta */
+  min-width: max-content;         /* el ancho mínimo es el del contenido */
+  border-radius: 8px;
+}
+
+/* Si usas variante pequeña */
+.acciones .btn.sm{
+  padding: .35rem .6rem;
+}
+
+/* En pantallas chicas, que ocupen todo el ancho sin montarse */
+@media (max-width: 640px){
+  .acciones{ gap: 6px; }
+  .acciones .btn{ width: auto; max-width: 100%; }
+}
+

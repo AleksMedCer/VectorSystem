@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — Vector System</title>
+
+  <!-- Favicon + meta (todos apuntan al mismo archivo existente) -->
+  <link rel="icon" type="image/png" sizes="32x32" href="Image/VECTOR-SYSTEM.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="Image/VECTOR-SYSTEM.png">
+  <link rel="apple-touch-icon" href="Image/VECTOR-SYSTEM.png">
+  <link rel="shortcut icon" href="Image/VECTOR-SYSTEM.png">
+  <meta name="theme-color" content="#2575fc">
+
+  <!-- Si prefieres garantizar siempre la carga, usa ruta absoluta: /VectorSystem/css/login.css -->
+  <link rel="stylesheet" href="css/login.css?v=4">
+</head>
+<body>
+  <div class="topbar">
+    <label for="perfil">Perfil:</label>
+    <select id="perfil" aria-label="Seleccionar perfil">
+      <option value="">Selecciona…</option>
+      <option value="admin">Administrador</option>
+      <option value="gerente">Gerente</option>
+    </select>
+  </div>
+
+  <div class="login-container">
+    <div class="login-box animate-in" id="loginBox">
+      <h2>Iniciar Sesión</h2>
+      <form id="loginForm" autocomplete="off" novalidate>
+        <div class="input-group">
+          <label for="usuario">Usuario</label>
+          <input type="text" id="usuario" name="usuario" required>
+        </div>
+        <div class="input-group">
+          <label for="contrasena">Contraseña</label>
+          <input type="password" id="contrasena" name="contrasena" required>
+        </div>
+        <button type="submit" id="btnIngresar">
+          <span class="btn-text">Ingresar</span>
+          <span class="btn-loader" aria-hidden="true"></span>
+        </button>
+        <p id="error-message" role="alert" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const BASE = '/VectorSystem';
+    const LOGIN_ENDPOINT = `${BASE}/php/api/auth/login.php`;
+    const RUTA_ADMIN   = `${BASE}/html/dashboard_admin.html`;
+    const RUTA_GERENTE = `${BASE}/html/dashboard_gerente.html`;
+    const RUTA_DEFECTO = `${BASE}/html/dashboard.html`;
+
+    const box = document.getElementById('loginBox');
+    const form = document.getElementById('loginForm');
+    const btn = document.getElementById('btnIngresar');
+    const btnText = btn.querySelector('.btn-text');
+    const errorMsg = document.getElementById('error-message');
+    const selPerfil = document.getElementById('perfil');
+
+    function setLoading(v){ btn.classList.toggle('is-loading', v); btn.disabled=v; btnText.textContent = v?'Ingresando…':'Ingresar'; }
+    function shake(){ box.classList.remove('error-shake'); void box.offsetWidth; box.classList.add('error-shake'); }
+
+    form.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      errorMsg.textContent = '';
+
+      const usuario = document.getElementById('usuario').value.trim();
+      const contrasena = document.getElementById('contrasena').value;
+      const perfil = selPerfil.value.trim();
+
+      if(!usuario || !contrasena){
+        errorMsg.textContent='Completa usuario y contraseña'; shake(); return;
+      }
+
+      setLoading(true);
+      try{
+        const res = await fetch(LOGIN_ENDPOINT, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          credentials: 'include',
+          body: JSON.stringify({ usuario, contrasena, perfil })
+        });
+        const data = await res.json().catch(()=>({}));
+
+        if(res.ok && data && data.ok){
+          box.classList.add('bounce-right-out');
+          const redir = data.redirect || (perfil==='admin' ? RUTA_ADMIN : perfil==='gerente' ? RUTA_GERENTE : RUTA_DEFECTO);
+          setTimeout(()=>{ location.href = redir; }, 450);
+        }else{
+          errorMsg.textContent = (data && data.error) ? data.error : 'Credenciales inválidas';
+          shake();
+        }
+      }catch(err){
+        errorMsg.textContent = 'Error de conexión con el servidor';
+        shake();
+      }finally{
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>

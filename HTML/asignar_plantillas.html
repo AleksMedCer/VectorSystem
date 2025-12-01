@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Asignar plantillas — Vector System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../Image/VECTOR-SYSTEM.png">
+<link rel="stylesheet" href="../css/dashboard.css">
+<link rel="stylesheet" href="../Css/site.theme.css">
+<style>
+  .list {display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .item {border:1px solid #e5e7eb;border-radius:10px;padding:10px;background:#fff;cursor:pointer}
+  .item.active{outline:2px solid #2563eb}
+  .muted{color:#6b7280}
+  .grid-2 {display:grid;grid-template-columns: 320px 1fr; gap:16px}
+  .toolbar {display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  #tbl { width:100%; table-layout:fixed }
+  #tbl thead th, #tbl tbody td { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:8px 10px }
+  #tbl thead th:nth-child(1), #tbl tbody td:nth-child(1){ width:32% }  /* Título */
+  #tbl thead th:nth-child(2), #tbl tbody td:nth-child(2){ width:26% }  /* Plantilla */
+  #tbl thead th:nth-child(3), #tbl tbody td:nth-child(3){ width:12% }  /* Estado   */
+  #tbl thead th:nth-child(4), #tbl tbody td:nth-child(4){ width:15% }  /* Inicio   */
+  #tbl thead th:nth-child(5), #tbl tbody td:nth-child(5){ width:15% }  /* Fin      */
+  .select-row { cursor:pointer }
+  .notice{display:none;border:1px solid;border-radius:10px;padding:.6rem .8rem;margin-top:10px}
+  .notice.ok{display:block;border-color:#a7f3d0;background:#ecfdf5;color:#065f46}
+  .notice.error{display:block;border-color:#fecaca;background:#fef2f2;color:#7f1d1d}
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+
+<main class="dashboard-grid">
+  <section class="panel-box col-12">
+    <div class="grid-2">
+      <!-- Columna izquierda: Plantillas -->
+      <div>
+        <h3>Plantillas</h3>
+        <div id="plantillas" class="list"></div>
+        <div class="toolbar">
+          <button class="btn" id="btnAsignar">Asignar</button>
+          <button class="btn red" id="btnQuitar">Quitar de encuesta</button>
+        </div>
+        <div class="muted" id="seleccion">Seleccionada: —</div>
+        <div id="msg" class="notice"></div>
+      </div>
+
+      <!-- Columna derecha: Encuestas -->
+      <div>
+        <h3>Encuestas</h3>
+        <table id="tbl" class="table">
+          <thead>
+            <tr>
+              <th>Título</th>
+              <th>Plantilla</th>
+              <th>Estado</th>
+              <th>Inicio</th>
+              <th>Fin</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+ </main>
+
+<script src="js/includePartials.js"></script>
+
+<script>
+/* ================== Rutas ================== */
+const BASE  = '/VectorSystem';
+const API   = BASE + '/PHP/Api';
+const LOGIN = `${BASE}/index.html`;
+
+/* ================== Estado ================== */
+let isAdmin   = false;
+let isGerente = false;
+
+let selectedPlantillaId = 0;
+let selectedEncuestaId  = 0;
+
+/* ================== Utils ================== */
+function text(el, s){ if(el) el.textContent = s; }
+function showMsg(s, ok=true){
+  const el = document.getElementById('msg');
+  el.className = 'notice ' + (ok ? 'ok' : 'error');
+  el.textContent = s;
+  el.style.display = 'block';
+  setTimeout(()=>{ el.style.display='none'; }, 3000);
+}
+function setSeleccion(){
+  const sel = document.getElementById('seleccion');
+  const enc = document.querySelector('tr.select-row.active');
+  const p   = document.querySelector('.item.active');
+  const encTxt = enc ? `#${enc.dataset.id} — ${enc.dataset.titulo}` : '—';
+  const plaTxt = p   ? ` / Plantilla #${p.dataset.id} — ${p.dataset.titulo}` : '';
+  sel.textContent = `Seleccionada: ${encTxt}${plaTxt}`;
+}
+
+/* ================== Sesión ================== */
+async function whoami(){
+  const r = await fetch(`${API}/Auth/whoami.php`, {credentials:'include'});
+  const d = await r.json().catch(()=>({}));
+  if (!r.ok || !d.ok){ location.href = LOGIN; return; }
+  const u = d.usuario || {};
+  text(document.getElementById('who'), `${u.nombre||''} (@${u.usuario||''})`);
+  const roles = (u.roles||[]).map(x=>String(x).toLowerCase());
+  isAdmin   = roles.includes('admin') || roles.includes('administrador');
+  isGerente = roles.includes('gerente');
+  document.getElementById('btnVolver').href = isAdmin ? 'dashboard_admin.html' : 'dashboard_gerente.html';
+}
+
+/* ================== Cargas ================== */
+async function cargarPlantillas(){
+  const cont = document.getElementById('plantillas');
+  cont.innerHTML = '<div class="muted">Cargando…</div>';
+  try{
+    const r = await fetch(`${API}/Plantillas/listar.php`, {credentials:'include'});
+    let arr = await r.json().catch(()=>[]);
+    if (!Array.isArray(arr)) arr = [];
+    if (arr.length === 0){
+      cont.innerHTML = '<div class="muted">No hay plantillas</div>';
+      return;
+    }
+    cont.innerHTML = arr.map(p => `
+      <div class="item" data-id="${p.id}" data-titulo="${(p.nombre||p.titulo||'').replace(/"/g,'&quot;')}">
+        <div style="font-weight:700">${p.nombre || p.titulo || ''}</div>
+        <div class="muted">${p.descripcion || ''}</div>
+        <div class="muted">Estado: ${p.estado || '—'} · Preguntas: ${p.total_preguntas ?? 0}</div>
+      </div>
+    `).join('');
+
+    cont.querySelectorAll('.item').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        cont.querySelectorAll('.item').forEach(x=>x.classList.remove('active'));
+        el.classList.add('active');
+        selectedPlantillaId = Number(el.dataset.id)||0;
+        setSeleccion();
+      });
+    });
+
+  }catch(e){
+    cont.innerHTML = '<div class="muted">Error cargando plantillas</div>';
+  }
+}
+
+async function cargarEncuestas(){
+  const tb = document.querySelector('#tbl tbody');
+  tb.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
+  try{
+    // Un solo endpoint que el backend ya filtra por rol:
+    const r = await fetch(`${API}/Encuestas/listar.php`, {credentials:'include'});
+    let arr = await r.json().catch(()=>[]);
+    if (!Array.isArray(arr)) arr = [];
+    if (arr.length === 0){
+      tb.innerHTML = '<tr><td colspan="5">No hay encuestas</td></tr>';
+      return;
+    }
+    tb.innerHTML = arr.map(e=>{
+      const titulo = e.titulo || '';
+      const pl     = e.plantilla_nombre || e.plantilla || (e.id_plantilla ? `#${e.id_plantilla}` : '—');
+      const estado = e.estado || '—';
+      const ini    = e.inicia_en || e.fecha_inicio || '—';
+      const fin    = e.termina_en || e.fecha_fin  || '—';
+      return `
+        <tr class="select-row" data-id="${e.id}" data-titulo="${titulo.replace(/"/g,'&quot;')}">
+          <td>${titulo}</td>
+          <td>${pl}</td>
+          <td>${estado}</td>
+          <td>${ini}</td>
+          <td>${fin}</td>
+        </tr>`;
+    }).join('');
+
+    // selección de encuesta
+    tb.querySelectorAll('tr.select-row').forEach(tr=>{
+      tr.addEventListener('click', ()=>{
+        tb.querySelectorAll('tr.select-row').forEach(x=>x.classList.remove('active'));
+        tr.classList.add('active');
+        selectedEncuestaId = Number(tr.dataset.id)||0;
+        setSeleccion();
+      });
+    });
+
+  }catch(e){
+    tb.innerHTML = '<tr><td colspan="5">No se pudo cargar</td></tr>';
+  }
+}
+
+/* ================== Acciones ================== */
+async function asignar(){
+  if (!selectedEncuestaId) { showMsg('Primero selecciona una encuesta', false); return; }
+  if (!selectedPlantillaId){ showMsg('Primero selecciona una plantilla', false); return; }
+
+  try{
+    const r = await fetch(`${API}/Encuestas/asignar_plantilla.php`, {
+      method:'POST', credentials:'include',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ id_encuesta: selectedEncuestaId, id_plantilla: selectedPlantillaId })
+    });
+    const d = await r.json().catch(()=>({}));
+    if (r.ok && d.ok){
+      showMsg('Plantilla asignada');
+      await cargarEncuestas();
+      setSeleccion();
+    } else {
+      showMsg(d.error || 'No se pudo asignar', false);
+    }
+  }catch(e){
+    showMsg('Error de conexión', false);
+  }
+}
+
+async function quitar(){
+  if (!selectedEncuestaId){ showMsg('Selecciona la encuesta a quitar', false); return; }
+  try{
+    const r = await fetch(`${API}/Encuestas/quitar_plantilla.php`, {
+      method:'POST', credentials:'include',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ id_encuesta: selectedEncuestaId })
+    });
+    const d = await r.json().catch(()=>({}));
+    if (r.ok && d.ok){
+      showMsg('Plantilla quitada');
+      await cargarEncuestas();
+      setSeleccion();
+    } else {
+      showMsg(d.error || 'No se pudo quitar', false);
+    }
+  }catch(e){
+    showMsg('Error de conexión', false);
+  }
+}
+
+/* ================== Logout ================== */
+async function doLogout(){
+  try{ await fetch(`${API}/Auth/logout.php`, {method:'POST',credentials:'include'});}catch(_){}
+  try{ await fetch(`${BASE}/logout.php`, {method:'POST',credentials:'include'});}catch(_){}
+  location.href = LOGIN;
+}
+
+/* ================== Arranque ================== */
+document.getElementById('btnAsignar').addEventListener('click', asignar);
+document.getElementById('btnQuitar').addEventListener('click', quitar);
+
+function startupAfterPartials(){
+  const btn = document.getElementById('logout');
+  if (btn) btn.addEventListener('click', e=>{ e.preventDefault(); doLogout(); });
+
+  (async ()=>{
+    await whoami();
+    await cargarPlantillas();
+    await cargarEncuestas();
+  })();
+}
+
+if (window.partialsLoaded) startupAfterPartials(); else document.addEventListener('partials:loaded', startupAfterPartials);
+</script>
+</body>
+</html>

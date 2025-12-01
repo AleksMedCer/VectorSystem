@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Crear encuesta — Vector System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../Image/VECTOR-SYSTEM.png">
+<link rel="stylesheet" href="../css/dashboard.css">
+<link rel="stylesheet" href="../Css/site.theme.css">
+<style>
+  .form-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;margin-top:10px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-weight:700;color:#0f172a}
+  .inp,.field input,.field select,.field textarea{padding:.6rem .7rem;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font:inherit}
+  .muted{color:#6b7280;font-size:.9rem}
+  .notice{display:none;border:1px solid;border-radius:10px;padding:.7rem .9rem;margin-top:10px}
+  .notice.ok{display:block;border-color:#a7f3d0;background:#ecfdf5;color:#065f46}
+  .notice.error{display:block;border-color:#fecaca;background:#fef2f2;color:#7f1d1d}
+  .full{grid-column:1/-1}.span6{grid-column:span 6}.span4{grid-column:span 4}
+  .q-card{border:1px dashed #d1d5db;border-radius:12px;padding:12px;background:#fff}
+  .q-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .q-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .opt-row{display:flex;gap:8px;align-items:center;margin:.3rem 0}
+  .opt-row input{flex:1}
+  .pill{padding:.15rem .5rem;border-radius:999px;background:#eef2ff;color:#3730a3;font-weight:700;font-size:.78rem}
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+
+<main class="dashboard-grid">
+  <section class="panel-box col-12">
+    <h3>Datos de la encuesta</h3>
+    <form id="formNueva" class="form-grid" novalidate>
+      <div class="field full">
+        <label for="e_titulo">Título</label>
+        <input id="e_titulo" placeholder="Ej. Satisfacción del servicio de soporte" required>
+      </div>
+
+      <div class="field full">
+        <label for="e_desc">Descripción (opcional)</label>
+        <textarea id="e_desc" rows="2" placeholder="Breve descripción visible en el panel..."></textarea>
+      </div>
+
+      <div class="field span6">
+        <label for="e_inicio">Fecha de inicio</label>
+        <input id="e_inicio" type="datetime-local">
+        <small class="muted">Cuándo empezará a estar disponible.</small>
+      </div>
+
+      <div class="field span6">
+        <label for="e_fin">Fecha final</label>
+        <input id="e_fin" type="datetime-local">
+        <small class="muted">Cuándo dejará de estar disponible.</small>
+      </div>
+
+      <div class="field span4">
+        <label for="e_estado">Estado inicial</label>
+        <select id="e_estado">
+          <option value="borrador">Borrador</option>
+          <option value="publicada">Publicada</option>
+        </select>
+      </div>
+
+      <div class="field span8">
+        <label>Plantilla</label>
+        <div class="pill">Se generará automáticamente con tus preguntas</div>
+      </div>
+
+      <div class="field full">
+        <h3 style="margin:10px 0;">Constructor de preguntas</h3>
+        <div id="questions"></div>
+        <button type="button" class="btn" style="margin-top:10px" onclick="addQuestion()">+ Agregar pregunta</button>
+      </div>
+
+      <div class="field full">
+        <button id="btnCrear" class="btn" type="submit">Crear encuesta</button>
+      </div>
+      <div id="msg" class="notice"></div>
+    </form>
+  </section>
+</main>
+
+<script src="js/includePartials.js"></script>
+<script>
+const BASE='/VectorSystem', LOGIN=`${BASE}/index.html`;
+let ROL='gerente';
+
+// ===== sesión
+async function doLogout(){ try{await fetch(`${BASE}/php/api/auth/logout.php`,{method:'POST',credentials:'include'})}catch(e){} try{await fetch(`${BASE}/logout.php`,{method:'POST',credentials:'include'})}catch(e){} location.href=LOGIN; }
+function volver(){ location.href = `${BASE}/html/${ROL==='admin'?'dashboard_admin':'dashboard_gerente'}.html`; }
+// defer whoami and header bindings until partials injected
+function startupAfterPartials(){
+  // bind logout if header provides it
+  const btn = document.getElementById('logout');
+  if (btn) btn.addEventListener('click', e=>{ e.preventDefault(); doLogout(); });
+
+  async function _who(){
+    const r = await fetch(`${BASE}/php/api/auth/whoami.php`,{credentials:'include'});
+    if(!r.ok){ location.href = LOGIN; return; }
+    const d = await r.json().catch(()=>({}));
+    const roles = d.usuario?.roles || [];
+    const whoEl = document.getElementById('who'); if (whoEl) whoEl.textContent = `${d.usuario.nombre} (@${d.usuario.usuario})`;
+    if(!roles.includes('admin') && !roles.includes('gerente')) location.href = LOGIN;
+    ROL = roles.includes('admin') ? 'admin' : 'gerente';
+  }
+
+  _who();
+}
+
+if (window.partialsLoaded) startupAfterPartials(); else document.addEventListener('partials:loaded', startupAfterPartials);
+
+// ===== constructor de preguntas
+const questionsEl = document.getElementById('questions');
+let qCounter = 0;
+
+function qTemplate(id){
+  return `
+  <div class="q-card" data-id="${id}">
+    <div class="q-head">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <strong>Pregunta #${id+1}</strong>
+        <label class="muted"><input type="checkbox" id="q_obl_${id}"> Obligatoria</label>
+      </div>
+      <div class="q-actions">
+        <select id="q_tipo_${id}" onchange="renderTipo(${id})">
+          <option value="abierta_likert">Abierta · Likert 1–5</option>
+          <option value="cerrada_opciones">Cerrada · Opciones</option>
+          <option value="abierta">Abierta</option>
+        </select>
+        <button type="button" class="btn secondary sm" onclick="moveQ(${id}, -1)">↑</button>
+        <button type="button" class="btn secondary sm" onclick="moveQ(${id}, 1)">↓</button>
+        <button type="button" class="btn red sm" onclick="delQ(${id})">Eliminar</button>
+      </div>
+    </div>
+    <div style="margin-top:8px">
+      <div class="field">
+        <label for="q_texto_${id}">Texto de la pregunta</label>
+        <input id="q_texto_${id}" placeholder="Ej. ¿Cómo calificarías el servicio?">
+      </div>
+
+      <div id="q_config_${id}" style="margin-top:8px"></div>
+    </div>
+  </div>
+  `;
+}
+
+function addQuestion(){
+  const id = qCounter++;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = qTemplate(id);
+  questionsEl.appendChild(wrap.firstElementChild);
+  renderTipo(id); // render default
+}
+
+function delQ(id){
+  const node = document.querySelector(`.q-card[data-id="${id}"]`);
+  if (node) node.remove();
+  renumber();
+}
+function moveQ(id, dir){
+  const node = document.querySelector(`.q-card[data-id="${id}"]`);
+  if (!node) return;
+  if (dir < 0 && node.previousElementSibling) node.parentNode.insertBefore(node, node.previousElementSibling);
+  if (dir > 0 && node.nextElementSibling) node.parentNode.insertBefore(node.nextElementSibling, node);
+  renumber();
+}
+function renumber(){ [...questionsEl.children].forEach((el, idx)=>{ el.querySelector('strong').textContent = `Pregunta #${idx+1}`; }); }
+
+function renderTipo(id){
+  const sel = document.getElementById(`q_tipo_${id}`).value;
+  const conf = document.getElementById(`q_config_${id}`);
+  if (sel === 'abierta_likert'){
+    conf.innerHTML = `
+      <div class="field">
+        <label>Escala</label>
+        <div class="pill">Likert 1–5 (estrellas) — valores 1..5</div>
+      </div>
+    `;
+  } else if (sel === 'cerrada_opciones') {
+    conf.innerHTML = `
+      <div class="field">
+        <label>Opciones (cada opción con su valor numérico; si lo dejas vacío se autollenará 1..n)</label>
+        <div id="q_opts_${id}"></div>
+        <button type="button" class="btn sm" onclick="addOpt(${id})">+ Agregar opción</button>
+        <small class="muted">Ej.: “Sí” (1), “No” (0) — si no pones valor, se asigna 1..n automáticamente.</small>
+      </div>
+    `;
+    addOpt(id); addOpt(id); // dos por defecto
+  } else {
+    conf.innerHTML = `
+      <div class="field">
+        <label>Cuantificación de respuesta abierta</label>
+        <select id="q_metrica_${id}">
+          <option value="1-5">1–5 estrellas</option>
+          <option value="0-10">0–10</option>
+        </select>
+        <small class="muted">La respuesta de texto se convertirá a esta escala para tus KPIs.</small>
+      </div>
+    `;
+  }
+}
+
+function addOpt(id){
+  const cont = document.getElementById(`q_opts_${id}`);
+  const row = document.createElement('div');
+  row.className = 'opt-row';
+  row.innerHTML = `
+    <input placeholder="Texto de opción (ej. Sí / No)">
+    <input type="number" step="1" min="0" max="10" placeholder="Valor (auto si vacío)" style="max-width:160px">
+    <button type="button" class="btn secondary sm" onclick="this.parentElement.remove()">Quitar</button>
+  `;
+  cont.appendChild(row);
+}
+
+// ===== helpers
+function normalizeDtLocal(v){
+  if(!v) return null;
+  const t = v.trim(); if(!t) return null;
+  if (t.includes('T')) return t.replace('T',' ') + ':00';
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(t)) return t + ':00';
+  return t;
+}
+function showMsg(text, type='ok'){
+  const box = document.getElementById('msg');
+  box.className = 'notice ' + (type==='ok'?'ok':'error');
+  box.textContent = text;
+}
+
+// ===== submit
+document.getElementById('formNueva').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const titulo = document.getElementById('e_titulo').value.trim();
+  const descripcion = document.getElementById('e_desc').value.trim();
+  const inicia_en = normalizeDtLocal(document.getElementById('e_inicio').value);
+  const termina_en= normalizeDtLocal(document.getElementById('e_fin').value);
+  const estado = document.getElementById('e_estado').value;
+  if (!titulo){ showMsg('El título es obligatorio','error'); return; }
+  if (inicia_en && termina_en && new Date(termina_en) < new Date(inicia_en)){ showMsg('La fecha final no puede ser anterior a la inicial','error'); return; }
+
+  // recopilar preguntas
+  const preguntas = [];
+  [...questionsEl.querySelectorAll('.q-card')].forEach((card, idx)=>{
+    const id = parseInt(card.dataset.id,10);
+    const tipoSel = document.getElementById(`q_tipo_${id}`).value;
+    const texto = document.getElementById(`q_texto_${id}`).value.trim();
+    const obligatoria = document.getElementById(`q_obl_${id}`).checked ? 1 : 0;
+
+    if (!texto) return;
+
+    if (tipoSel === 'abierta_likert'){
+      preguntas.push({ tipo:'cerrada', subtipo:'likert', texto, obligatoria });
+    } else if (tipoSel === 'cerrada_opciones') {
+      const opts = [];
+      const rows = card.querySelectorAll('#q_opts_'+id+' .opt-row');
+      let auto = 1;
+      rows.forEach(r=>{
+        const inputs = r.querySelectorAll('input');
+        const t = (inputs[0]?.value || '').trim();
+        let   v = inputs[1]?.value;
+        if (!t) return;
+        // si no hay valor, autollenar 1..n
+        if (v === '' || v === null || isNaN(parseInt(v,10))) {
+          // mapeo amigable sí/no
+          const tl = t.toLowerCase();
+          if (tl === 'sí' || tl === 'si') v = 1;
+          else if (tl === 'no') v = 0;
+          else v = auto;
+          auto++;
+        } else {
+          v = parseInt(v, 10);
+        }
+        opts.push({texto:t, valor:v});
+      });
+      if (opts.length >= 1) { // acepta 1+ porque muchos usan Sí/No y a veces dejan una sola mientras editan
+        preguntas.push({ tipo:'cerrada', subtipo:'opciones', texto, obligatoria, opciones:opts });
+      }
+    } else {
+      const metrica = document.getElementById(`q_metrica_${id}`).value; // '1-5' | '0-10'
+      preguntas.push({ tipo:'abierta', texto, obligatoria, metrica });
+    }
+  });
+
+  if (preguntas.length === 0){ showMsg('Agrega al menos una pregunta válida','error'); return; }
+
+  // enviar al endpoint (crea plantilla + preguntas + liga a usuario)
+  const payload = { titulo, descripcion, inicia_en, termina_en, estado, preguntas };
+  const btn = document.getElementById('btnCrear'); btn.disabled = true;
+
+  try{
+    const r = await fetch(`${BASE}/php/api/encuestas/crear_con_preguntas.php`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json().catch(()=> ({}));
+    if (r.ok && d.ok){
+      showMsg(`✅ Encuesta creada (ID: ${d.id_encuesta}).`, 'ok');
+    } else {
+      showMsg(`❌ Error: ${d.error || 'desconocido'}`, 'error');
+    }
+  }catch(err){
+    showMsg('❌ Error de conexión con el servidor', 'error');
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// añade una pregunta por defecto
+addQuestion();
+</script>
+</body>
+</html>
